@@ -1,0 +1,4 @@
+boxdeck.json
+boxdeck.json.tmp
+__pycache__/
+*.pyc

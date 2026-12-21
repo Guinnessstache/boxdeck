@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14110d">
+<title>BoxDeck</title>
+<style>
+  :root {
+    --bg: #14110d; --panel: #1f1a14; --line: #3a3024; --text: #efe6d6; --dim: #a39680;
+    --gold: #e0a83a; --gold-ink: #1b1305; --red: #d9634d; --green: #7fbf6a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 10px; margin: 2px 2px 12px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .04em; font-variant: small-caps; color: var(--gold); }
+  #status { font-size: 13px; color: var(--dim); margin-left: auto; text-align: right; }
+  #status.bad { color: var(--red); }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim);
+    margin: 20px 2px 8px; font-weight: 600; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel);
+    border-radius: 10px; padding: 0 12px; min-height: 48px; touch-action: manipulation; }
+  button:active { transform: scale(.97); filter: brightness(1.25); }
+  button.busy { opacity: .5; }
+  .grid { display: grid; gap: 8px; }
+  #wins { grid-template-columns: 1fr 1fr; }
+  .win { min-height: 84px; text-align: left; padding: 10px 12px; display: flex; flex-direction: column;
+    justify-content: space-between; }
+  .win .n { font-size: 12px; color: var(--dim); }
+  .win .c { font-size: 20px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .win.leader { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+  .win.leader .n { color: #5a430f; }
+  #acts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .act { min-height: 60px; text-align: left; padding: 8px 12px; }
+  .act small { display: block; color: var(--dim); font-size: 12px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { min-width: 0; }
+  input[type=text], input[type=number], select, textarea { background: #0e0c09; border: 1px solid var(--line);
+    border-radius: 10px; padding: 0 10px; min-height: 48px; width: 100%; }
+  textarea { padding: 10px; min-height: 110px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+  select { width: auto; flex: none; }
+  .go { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 650; flex: none; }
+  #keys { grid-template-columns: repeat(6, 1fr); margin-top: 8px; }
+  #keys button { padding: 0; font-size: 14px; }
+  details { border: 1px solid var(--line); border-radius: 10px; margin-top: 22px; padding: 0 12px; }
+  summary { padding: 14px 0; cursor: pointer; color: var(--dim); }
+  details[open] { padding-bottom: 14px; }
+  label { display: block; font-size: 13px; color: var(--dim); margin: 12px 0 4px; }
+  .slot { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .slot button, .btnrow button { min-height: 44px; font-size: 14px; }
+  .btnrow { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .btnrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 44px) 60px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .bar span.lead { color: var(--gold); }
+  .bar button { padding: 0; }
+  .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  p.hint { font-size: 13px; color: var(--dim); margin: 6px 2px; }
+  code { background: #0e0c09; padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+  #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #000; border: 1px solid var(--line); padding: 10px 14px; border-radius: 10px; font-size: 14px;
+    max-width: 92vw; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  #toast.on { opacity: 1; } #toast.err { border-color: var(--red); color: #ffc9bf; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    width: min(94vw, 520px); padding: 16px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<header><h1>BoxDeck</h1><div id="status">connecting…</div></header>
+
+<h2>Windows · tap to bring forward</h2>
+<div id="wins" class="grid"></div>
+
+<h2>Actions</h2>
+<div id="acts" class="grid"></div>
+
+<h2>Spell bar · per window</h2>
+<div id="bars"></div>
+<button id="castall" style="width:100%;margin-top:2px">Everyone cast selected</button>
+
+<h2>Send</h2>
+<div class="row">
+  <select id="tgt" aria-label="Send to"></select>
+  <input id="cmd" type="text" placeholder="/follow, /tar name, or chat text" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="go" id="send">Send</button>
+</div>
+<div id="keys" class="grid"></div>
+
+<details id="setup">
+  <summary>Setup</summary>
+  <label>Character in each window (used by {leader}, {me}, {each})</label>
+  <div id="slots"></div>
+  <button class="go" id="ident" style="width:100%;margin-top:4px">Identify windows step by step</button>
+  <p class="hint">A name you type here wins. Leave a box empty to use the name found in the window's title, if there is one.</p>
+  <div class="row" style="margin-top:8px">
+    <button id="rescan" style="flex:1">Rescan windows</button>
+    <button id="unhide" style="flex:1">Restore removed</button>
+  </div>
+  <label for="match">Window title contains (comma separated)</label>
+  <input id="match" type="text" autocapitalize="off">
+  <label>Timing in milliseconds: after switching window · after opening chat · per typed character · key hold</label>
+  <div class="four">
+    <input id="focus_ms" type="number" min="0" max="2000" aria-label="After switching window">
+    <input id="chat_open_ms" type="number" min="0" max="2000" aria-label="After opening chat">
+    <input id="char_ms" type="number" min="0" max="2000" aria-label="Per character">
+    <input id="key_ms" type="number" min="0" max="2000" aria-label="Key hold">
+  </div>
+  <button class="go" id="save" style="width:100%;margin-top:10px">Save setup</button>
+  <label>Action buttons</label>
+  <div id="btns"></div>
+  <button id="add" style="width:100%">Add action</button>
+  <p class="hint">One step per line. A line is typed into chat and sent, unless it starts with
+    <code>key:</code> (for example <code>key:TAB</code>, <code>key:SHIFT+TAB</code>, <code>key:F5</code>) or
+    <code>wait:</code> (milliseconds). <code>{leader}</code> is the character in the front window,
+    <code>{me}</code> the one receiving the line, and a line with <code>{each}</code> repeats for every other character.</p>
+</details>
+
+<dialog id="dlg">
+  <label for="b_label" style="margin-top:0">Button label</label>
+  <input id="b_label" type="text">
+  <label for="b_target">Send to</label>
+  <select id="b_target" style="width:100%"></select>
+  <label for="b_script">Steps</label>
+  <textarea id="b_script" autocapitalize="off" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button id="b_cancel" style="flex:1">Cancel</button>
+    <button class="go" id="b_ok" style="flex:1">Save</button>
+  </div>
+</dialog>
+
+<dialog id="wiz">
+  <p id="w_text" style="margin-top:0"></p>
+  <input id="w_name" type="text" placeholder="Character name" autocapitalize="words" autocomplete="off">
+  <div class="row" style="margin-top:10px">
+    <button id="w_cancel" style="flex:1">Cancel</button>
+    <button class="go" id="w_next" style="flex:1">Next</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+let key = qs.get('k');
+try {
+  if (key) localStorage.setItem('boxdeck.key', key); else key = localStorage.getItem('boxdeck.key');
+} catch (e) {}
+let S = null, editing = -1, setupDirty = false;
+
+const TARGETS = [['active', 'Front window'], ['others', 'The others'], ['all', 'All windows']];
+const BAR = [['◀', 'LEFT', 'Previous bar'], ['▲', 'UP', 'Spell up'], ['▼', 'DOWN', 'Spell down'], ['▶', 'RIGHT', 'Next bar'], ['Cast', 'E', 'Cast selected']];
+const KEYS = [['Tab', 'TAB'], ['`', 'BACKTICK'], ['Space', 'SPACE'], ['Q talk', 'Q'], ['X run', 'X'], ['Esc', 'ESC'],
+  ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']];
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', err ? 4000 : 1400);
+}
+async function api(path, body) {
+  const opt = { headers: { 'X-Key': key || '' } };
+  if (body !== undefined) { opt.method = 'POST'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+async function act(path, body, btn, okMsg) {
+  if (btn) btn.classList.add('busy');
+  try {
+    const j = await api(path, body);
+    if (j.state) render(j.state);
+    if (okMsg === ' ') {} else if (j.typed && j.typed.length) { toast('Typed: ' + j.typed.join('  ·  ')); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').className = '', 8000); }
+    else if (j.sent) toast(j.sent.length ? 'Sent to ' + j.sent.map(n => '#' + n).join(' ') : 'Nothing to send to');
+    else if (okMsg) toast(okMsg);
+  } catch (e) { toast(e.message, true); }
+  if (btn) btn.classList.remove('busy');
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function targetLabel(t) { const f = TARGETS.find(x => x[0] === t); return f ? f[1] : 'Window ' + t; }
+function fillTargets(sel, n) {
+  const keep = sel.value; sel.innerHTML = '';
+  TARGETS.forEach(([v, l]) => sel.add(new Option(l, v)));
+  for (let i = 1; i <= n; i++) sel.add(new Option('Window ' + i, String(i)));
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+function render(state) {
+  S = state;
+  const w = state.windows, c = state.config;
+  if (!state.version) {
+    $('status').className = 'bad';
+    $('status').textContent = 'An old BoxDeck is still running on the PC. Close it and start the new one.';
+  } else {
+    $('status').className = '';
+    $('status').textContent = 'v' + state.version + ' · ' + w.length + ' window' + (w.length === 1 ? '' : 's');
+  }
+
+  const wins = $('wins'); wins.innerHTML = '';
+  if (!w.length) wins.append(el('p', 'hint', 'No game windows found. Open the game, or change the title match in Setup.'));
+  w.forEach(x => {
+    const b = el('button', 'win' + (x.leader ? ' leader' : ''));
+    b.append(el('span', 'n', '#' + x.slot + (x.leader ? ' · front' : '')), el('span', 'c', x.name || x.title || 'Window ' + x.slot));
+    b.onclick = () => act('/api/focus', { slot: x.slot }, b);
+    wins.append(b);
+  });
+
+  const acts = $('acts'); acts.innerHTML = '';
+  c.buttons.forEach(bt => {
+    const b = el('button', 'act'); b.append(el('span', '', bt.label), el('small', '', targetLabel(bt.target)));
+    b.onclick = () => act('/api/run', { target: bt.target, script: bt.script }, b);
+    acts.append(b);
+  });
+
+  const bars = $('bars'); bars.innerHTML = '';
+  w.forEach(x => {
+    const r = el('div', 'bar'); r.append(el('span', x.leader ? 'lead' : '', x.name || 'Window ' + x.slot));
+    BAR.forEach(([label, k, tip]) => { const b = el('button', k === 'E' ? 'go' : '', label); b.title = tip; b.setAttribute('aria-label', tip);
+      b.onclick = () => act('/api/run', { target: String(x.slot), script: 'key:' + k }, b, ' '); r.append(b); });
+    bars.append(r);
+  });
+
+  fillTargets($('tgt'), w.length); fillTargets($('b_target'), w.length);
+
+  if (!setupDirty) {
+    const slots = $('slots'); slots.innerHTML = '';
+    w.forEach(x => {
+      const r = el('div', 'slot'); const inp = el('input'); inp.type = 'text'; inp.value = x.auto ? '' : x.name;
+      inp.placeholder = 'Character name'; inp.dataset.slot = x.slot; inp.oninput = () => setupDirty = true;
+      if (x.auto) inp.placeholder = x.name + ' (from window title)';
+      const up = el('button', '', '↑'); up.title = 'Move up'; up.disabled = x.slot === 1;
+      up.onclick = () => act('/api/swap', { a: x.slot, b: x.slot - 1 });
+      const rm = el('button', '', 'Remove'); rm.onclick = () => act('/api/hide', { slot: x.slot });
+      r.append(el('span', '', '#' + x.slot), inp, up, rm); slots.append(r);
+      const t = el('p', 'hint', 'Window title: ' + x.title); t.style.margin = '-2px 0 8px 32px'; slots.append(t);
+    });
+    ['match', 'focus_ms', 'chat_open_ms', 'char_ms', 'key_ms'].forEach(k => $(k).value = c[k]);
+  }
+  const btns = $('btns'); btns.innerHTML = '';
+  c.buttons.forEach((bt, i) => {
+    const r = el('div', 'btnrow'); const ed = el('button', '', 'Edit'), del = el('button', '', 'Delete');
+    ed.onclick = () => openDlg(i);
+    del.onclick = () => { if (confirm('Delete "' + bt.label + '"?')) saveButtons(c.buttons.filter((_, j) => j !== i)); };
+    r.append(el('span', '', bt.label + ' · ' + targetLabel(bt.target)), ed, del); btns.append(r);
+  });
+}
+function saveButtons(list) { return act('/api/config', { buttons: list }, null, 'Saved'); }
+function openDlg(i) {
+  editing = i; const bt = i >= 0 ? S.config.buttons[i] : { label: '', target: 'others', script: '' };
+  $('b_label').value = bt.label; $('b_target').value = bt.target; $('b_script').value = bt.script; $('dlg').showModal();
+}
+
+$('send').onclick = () => { const v = $('cmd').value.trim(); if (v) act('/api/run', { target: $('tgt').value, script: v }, $('send')); };
+$('cmd').onkeydown = e => { if (e.key === 'Enter') $('send').click(); };
+KEYS.forEach(([label, k]) => { const b = el('button', '', label);
+  b.onclick = () => act('/api/run', { target: $('tgt').value, script: 'key:' + k }, b); $('keys').append(b); });
+$('castall').onclick = () => act('/api/run', { target: 'all', script: 'key:E' }, $('castall'));
+$('rescan').onclick = () => act('/api/config', {}, $('rescan'), 'Rescanned');
+$('unhide').onclick = () => act('/api/unhide', {}, $('unhide'));
+['match', 'focus_ms', 'chat_open_ms', 'char_ms', 'key_ms'].forEach(k => $(k).oninput = () => setupDirty = true);
+$('save').onclick = async () => {
+  const names = [...document.querySelectorAll('#slots input')].map(i => i.value);
+  const body = { names, match: $('match').value };
+  ['focus_ms', 'chat_open_ms', 'char_ms', 'key_ms'].forEach(k => body[k] = Number($(k).value) || 0);
+  setupDirty = false; await act('/api/config', body, $('save'), 'Saved');
+};
+$('add').onclick = () => openDlg(-1);
+$('b_cancel').onclick = () => $('dlg').close();
+$('b_ok').onclick = () => {
+  const bt = { label: $('b_label').value.trim() || 'Action', target: $('b_target').value, script: $('b_script').value };
+  const list = S.config.buttons.slice(); if (editing >= 0) list[editing] = bt; else list.push(bt);
+  $('dlg').close(); saveButtons(list);
+};
+
+let wiz = { i: 0, n: 0, names: [] };
+async function wizStep() {
+  const w = S.windows[wiz.i];
+  $('w_text').textContent = 'Bringing window ' + (wiz.i + 1) + ' of ' + wiz.n + ' forward…';
+  $('w_name').value = w.name;
+  $('w_next').textContent = wiz.i === wiz.n - 1 ? 'Finish' : 'Next';
+  try {
+    await api('/api/focus', { slot: w.slot });
+    $('w_text').textContent = 'Window ' + (wiz.i + 1) + ' of ' + wiz.n + ' is now in front on your PC. Which character is on screen?';
+    $('w_name').focus(); $('w_name').select();
+  } catch (e) { $('w_text').textContent = 'Could not bring window ' + (wiz.i + 1) + ' forward: ' + e.message; }
+}
+$('ident').onclick = () => {
+  if (!S || !S.windows.length) return toast('No game windows found', true);
+  wiz = { i: 0, n: S.windows.length, names: [] }; $('wiz').showModal(); wizStep();
+};
+$('w_cancel').onclick = () => $('wiz').close();
+$('w_name').onkeydown = e => { if (e.key === 'Enter') $('w_next').click(); };
+$('w_next').onclick = async () => {
+  wiz.names.push($('w_name').value.trim());
+  if (++wiz.i < wiz.n) return wizStep();
+  $('wiz').close(); setupDirty = false;
+  await act('/api/config', { names: wiz.names }, null, 'Windows identified');
+};
+
+async function poll() {
+  if (!document.hidden && !$('dlg').open && !$('wiz').open) {
+    try { render(await api('/api/state')); }
+    catch (e) { $('status').className = 'bad'; $('status').textContent = e.message.includes('key') ? e.message : 'PC not reachable'; }
+  }
+  setTimeout(poll, 2000);
+}
+poll();
+</script>
+</body>
+</html>
