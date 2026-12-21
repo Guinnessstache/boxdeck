@@ -4,6 +4,14 @@ Phone remote for multiboxing EQOA (eqoaclassic.com) on Windows. It brings any
 game window to the front and types keys or chat commands into one, some or all
 of them.
 
+<p align="center">
+  <img src="docs/main.png" width="260" alt="Main screen: window tiles, action buttons, per-window spell bar and send row">
+  <img src="docs/setup.png" width="260" alt="Setup: character name per window, timing and action buttons">
+  <img src="docs/edit.png" width="260" alt="Editing the Follow me action script">
+</p>
+
+<p align="center"><sub>Main screen · Setup · Editing an action. Shown in <code>--demo</code> mode with sample character names.</sub></p>
+
 ## Run
 
 1. Unzip anywhere and double-click `Start BoxDeck.bat` (needs Python 3; no packages).
